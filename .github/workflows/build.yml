@@ -13,9 +13,9 @@ jobs:
       - name: Install 32-bit MinGW toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build mingw-w64
+          sudo apt-get install -y cmake ninja-build mingw-w64 zip
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_CXX_COMPILER=i686-w64-mingw32-g++ -DCMAKE_RC_COMPILER=i686-w64-mingw32-windres -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -G Ninja -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_CXX_COMPILER=i686-w64-mingw32-g++ -DCMAKE_BUILD_TYPE=Release
       - name: Compile
         run: cmake --build build --verbose
       - name: Package portable application
@@ -24,14 +24,15 @@ jobs:
           cp build/Win7Snip.exe dist/Win7Snip/
           cp README.md dist/Win7Snip/
           cat > dist/Win7Snip/OCR-SETUP.txt <<'EOF'
-          OCR is optional and uses the Tesseract command-line engine.
+          OCR ENGINE SETUP
+          OCR uses the Tesseract command-line engine.
           Place a Windows 7-compatible 32-bit tesseract.exe beside Win7Snip.exe.
-          Put the tessdata folder (including ind.traineddata and eng.traineddata) beside it.
+          Put the tessdata folder beside it, including ind.traineddata and eng.traineddata.
           Win7Snip invokes: tesseract.exe input.bmp output -l ind+eng
-          Additional languages can be installed as additional traineddata files.
-          The OCR engine is not bundled in this initial build because its Windows 7 runtime compatibility must be verified independently.
+          Additional traineddata files can be added for other languages.
+          The OCR engine is not bundled in this first package: the exact Windows 7 runtime compatibility of redistributable Tesseract builds is not yet verified.
           EOF
-          cd dist && 7z a -tzip Win7Snip-Windows7-x86.zip Win7Snip
+          cd dist && zip -r Win7Snip-Windows7-x86.zip Win7Snip
       - uses: actions/upload-artifact@v4
         with:
           name: Win7Snip-Windows7-x86
