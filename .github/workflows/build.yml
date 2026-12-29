@@ -1,0 +1,39 @@
+name: Build Win7Snip (Windows 7 x86)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install 32-bit MinGW toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build mingw-w64
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_CXX_COMPILER=i686-w64-mingw32-g++ -DCMAKE_RC_COMPILER=i686-w64-mingw32-windres -DCMAKE_BUILD_TYPE=Release
+      - name: Compile
+        run: cmake --build build --verbose
+      - name: Package portable application
+        run: |
+          mkdir -p dist/Win7Snip
+          cp build/Win7Snip.exe dist/Win7Snip/
+          cp README.md dist/Win7Snip/
+          cat > dist/Win7Snip/OCR-SETUP.txt <<'EOF'
+          OCR is optional and uses the Tesseract command-line engine.
+          Place a Windows 7-compatible 32-bit tesseract.exe beside Win7Snip.exe.
+          Put the tessdata folder (including ind.traineddata and eng.traineddata) beside it.
+          Win7Snip invokes: tesseract.exe input.bmp output -l ind+eng
+          Additional languages can be installed as additional traineddata files.
+          The OCR engine is not bundled in this initial build because its Windows 7 runtime compatibility must be verified independently.
+          EOF
+          cd dist && 7z a -tzip Win7Snip-Windows7-x86.zip Win7Snip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Win7Snip-Windows7-x86
+          path: dist/Win7Snip-Windows7-x86.zip
+          if-no-files-found: error
