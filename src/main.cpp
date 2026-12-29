@@ -38,17 +38,30 @@ static void save_capture(){
  if(GetSaveFileNameW(&ofn)){if(save_bmp(g_capture,g_w,g_h,path))status(L"Saved screenshot.");else status(L"Could not save image.");}
 }
 static std::wstring utf8_to_wide(const std::string& s){if(s.empty())return L"";int n=MultiByteToWideChar(CP_UTF8,0,s.c_str(),(int)s.size(),nullptr,0);if(n<=0)return L"OCR output encoding error.";std::wstring w(n,L'\0');MultiByteToWideChar(CP_UTF8,0,s.c_str(),(int)s.size(),&w[0],n);return w;}
+static std::wstring app_dir(){
+ wchar_t p[MAX_PATH]={0};GetModuleFileNameW(nullptr,p,MAX_PATH);std::wstring s=p;size_t n=s.find_last_of(L"\\/");
+ if(n!=std::wstring::npos)s.resize(n);return s;
+}
 static void run_ocr(){
- if(!g_capture){status(L"Capture a region before OCR.");return;}wchar_t path[MAX_PATH]=L"winsnip-ocr.bmp",out[MAX_PATH]=L"winsnip-ocr";
- if(!save_bmp(g_capture,g_w,g_h,path)){status(L"Could not prepare image for OCR.");return;}
- std::wstring cmd=L"\"tesseract.exe\" \""+std::wstring(path)+L"\" \""+std::wstring(out)+L"\" -l ind+eng";
+ if(!g_capture){status(L"Capture a region before OCR.");return;}
+ std::wstring root=app_dir(),ocr=root+L"\\ocr",engine=ocr+L"\\tesseract.exe",data=ocr+L"\\tessdata";
+ if(GetFileAttributesW(engine.c_str())==INVALID_FILE_ATTRIBUTES){status(L"Bundled OCR engine is missing.");return;}
+ wchar_t tempDir[MAX_PATH]={0},tempFile[MAX_PATH]={0};if(!GetTempPathW(MAX_PATH,tempDir)||!GetTempFileNameW(tempDir,L"w7s",0,tempFile)){status(L"Cannot create temporary OCR file.");return;}
+ std::wstring input=tempFile;DeleteFileW(input.c_str());input+=L".bmp";
+ std::wstring output=tempFile;DeleteFileW(output.c_str());
+ if(!save_bmp(g_capture,g_w,g_h,input.c_str())){status(L"Could not prepare image for OCR.");return;}
+ std::wstring txt=output+L".txt";
+ std::wstring cmd=L"\""+engine+L"\" \""+input+L"\" \""+output+L"\" -l ind+eng --tessdata-dir \""+data+L"\"";
  STARTUPINFOW si{};si.cb=sizeof(si);PROCESS_INFORMATION pi{};
- if(!CreateProcessW(nullptr,&cmd[0],nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&si,&pi)){status(L"OCR engine missing. See OCR-SETUP.txt.");DeleteFileW(path);return;}
- DWORD wait=WaitForSingleObject(pi.hProcess,60000),code=1;if(wait==WAIT_TIMEOUT){TerminateProcess(pi.hProcess,1);status(L"OCR timed out after 60 seconds.");}else GetExitCodeProcess(pi.hProcess,&code);
+ BOOL started=CreateProcessW(engine.c_str(),&cmd[0],nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,ocr.c_str(),&si,&pi);
+ if(!started){status(L"Could not start bundled OCR engine.");DeleteFileW(input.c_str());return;}
+ DWORD wait=WaitForSingleObject(pi.hProcess,60000),code=1;
+ if(wait==WAIT_TIMEOUT){TerminateProcess(pi.hProcess,1);status(L"OCR timed out after 60 seconds.");}else GetExitCodeProcess(pi.hProcess,&code);
  CloseHandle(pi.hThread);CloseHandle(pi.hProcess);
- std::ifstream f("winsnip-ocr.txt",std::ios::binary);std::string raw((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());std::wstring result=utf8_to_wide(raw);
- if(wait!=WAIT_TIMEOUT&&code==0){SetWindowTextW(g_output,result.c_str());status(L"OCR complete (Indonesian + English).");}else if(wait!=WAIT_TIMEOUT)status(L"OCR failed. Check ind/eng language data.");
- DeleteFileW(path);DeleteFileW(L"winsnip-ocr.txt");
+ std::ifstream f(txt.c_str(),std::ios::binary);std::string raw((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());std::wstring result=utf8_to_wide(raw);
+ if(wait!=WAIT_TIMEOUT&&code==0){SetWindowTextW(g_output,result.c_str());status(L"OCR complete (Indonesian + English).");}
+ else if(wait!=WAIT_TIMEOUT)status(L"OCR failed. Check bundled language data.");
+ DeleteFileW(input.c_str());DeleteFileW(txt.c_str());
 }
 struct SelectState{HBITMAP bg=nullptr;int sw=0,sh=0;POINT start{},current{};bool dragging=false;}sel;
 static LRESULT CALLBACK select_proc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp){
