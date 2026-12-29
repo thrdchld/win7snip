@@ -13,14 +13,14 @@ jobs:
       - name: Install build and extraction tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build mingw-w64 zip innoextract
+          sudo apt-get install -y cmake ninja-build mingw-w64 zip p7zip-full
       - name: Download and extract Tesseract 4.1 x86
         run: |
           set -euxo pipefail
           curl -L --fail --retry 3 -o /tmp/tesseract-setup.exe "https://digi.bib.uni-mannheim.de/tesseract/tesseract-ocr-w32-setup-v4.1.0-elag2019.exe"
           echo "082cd4b852f512cff544721df109721188667f84c383782d6828e6cba844db4b  /tmp/tesseract-setup.exe" | sha256sum -c -
           mkdir -p /tmp/tesseract-extracted
-          innoextract -d /tmp/tesseract-extracted /tmp/tesseract-setup.exe
+          7z x -y -o/tmp/tesseract-extracted /tmp/tesseract-setup.exe
           TESS_EXE="$(find /tmp/tesseract-extracted -type f -iname tesseract.exe -print -quit)"
           test -n "$TESS_EXE"
           TESS_BIN="$(dirname "$TESS_EXE")"
